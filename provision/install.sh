@@ -260,10 +260,11 @@ install_sound() {
   install -D -m 0755 "$ROOTFS/usr/local/sbin/tvwalle-sound" /usr/local/sbin/tvwalle-sound
   local conf=/etc/wireplumber/wireplumber.conf.d/50-tvwalle.conf home
   if install_if_changed 0644 "$ROOTFS$conf" "$conf"; then
-    # Volumes WirePlumber remembered under the old settings would win over the
-    # new default; nobody sets one on a kiosk, so they go.
+    # Volumes and card settings WirePlumber remembered under the old rules
+    # would win over the new ones; nobody sets either on a kiosk, so they go.
     home="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
-    [ -n "$home" ] && rm -f "$home/.local/state/wireplumber/default-routes"
+    [ -n "$home" ] && rm -f "$home/.local/state/wireplumber/default-routes" \
+      "$home/.local/state/wireplumber/default-profile"
     # A running session picks the rules up now, not at the next restart.
     if systemctl --user -M "$KIOSK_USER@" is-active --quiet wireplumber.service 2>/dev/null; then
       systemctl --user -M "$KIOSK_USER@" restart wireplumber.service || true

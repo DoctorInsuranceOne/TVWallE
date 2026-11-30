@@ -2,7 +2,8 @@
 # TVWallE: where does the kiosk's sound go?
 #
 #   sudo tvwalle-sound          the sound cards, the screen on each display output,
-#                               the outputs (* = the one in use) and the card profiles
+#                               the outputs (* = the one in use) and their names, and
+#                               each card's profiles and connectors
 #   sudo tvwalle-sound tones    also plays a 2-second tone on each output in turn
 #
 # Changes nothing. Sound runs in the kiosk user's session (PipeWire +
@@ -33,7 +34,21 @@ echo
 echo "== Outputs (* = the one in use)"
 "${K[@]}" wpctl status 2>&1 | sed -n '/^Audio/,/^Video/p' | sed '/^Video/d'
 
-echo "== Card profiles (* = in use)"
+echo "== Outputs by name (what TVWallE's rules match; a switched-off output isn't listed)"
+"${K[@]}" pw-dump 2>/dev/null | python3 -c '
+import json, sys
+found = False
+for o in json.load(sys.stdin):
+    p = o.get("info", {}).get("props", {})
+    if p.get("media.class") != "Audio/Sink":
+        continue
+    found = True
+    print(o["id"], p.get("node.name"), "|", p.get("device.profile.description"),
+          "| priority:", p.get("priority.session"))
+print() if found else print("(no outputs)\n")
+'
+
+echo "== Card profiles (* = in use) and connectors"
 "${K[@]}" pw-dump 2>/dev/null | python3 -c '
 import json, sys
 for o in json.load(sys.stdin):
@@ -47,6 +62,11 @@ for o in json.load(sys.stdin):
     for x in par.get("EnumProfile", []):
         print("  ", "*" if x.get("name") in cur else " ", x.get("index"), x.get("name"),
               "| available:", x.get("available"), "| priority:", x.get("priority"))
+    # Connectors (headphone jack, each HDMI port): "available: no" means
+    # nothing is plugged in there, as far as the PC can tell.
+    for x in par.get("EnumRoute", []):
+        print("     connector:", x.get("direction"), x.get("name"), "|", x.get("description"),
+              "| available:", x.get("available"))
 '
 
 [ "${1:-}" = "tones" ] || exit 0

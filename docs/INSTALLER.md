@@ -61,7 +61,7 @@ When macOS says the disk is not readable, choose **Ignore** or **Eject**: that i
 ## 3. Install on the PC
 
 1. Plug in the USB stick, and the network cable if the PC is wired.
-2. Switch the PC on and open its **boot menu** (usually F12 on Dell and Lenovo, F11 on MSI, F8 on Asus, Esc or F9 on HP). Choose the USB stick (the **UEFI** entry). Secure Boot can stay on.
+2. Switch the PC on and open its **boot menu** (usually F12 on Dell and Lenovo, F7 on Beelink, F11 on MSI, F8 on Asus, Esc or F9 on HP; see "PC models" below). Choose the USB stick (the **UEFI** entry). Secure Boot can stay on.
 3. The menu shows **Install TVWallE (erases this PC's disk)** and starts it by itself after 30 seconds.
 4. Shortly after, the installer asks **"Continue with autoinstall? (yes|no)"**. Type `yes` and press Enter. **This erases the whole disk**, Windows included. Typing anything else stops without touching it.
 5. About 10 to 15 minutes later the PC **switches itself off** (12 minutes on the test VM). With a network the installer also fetches the latest kernel and updates, so it can sit on "installing kernel" for several minutes with nothing new on the screen; that's normal. Take the USB stick out, then switch the PC on. If the USB menu shows again (the stick is still in, or a VM still has the ISO), choose **Boot from next volume**. Left alone, it would only stop at the "Continue with autoinstall?" question.
@@ -92,6 +92,29 @@ If the first start can't finish (for example, no Internet), it says so on the sc
 - **Controller**: `http://<its address>:8080`, with the password typed when the USB was built.
 - **Updates to TVWallE itself**: the PC installs every new signed release by itself, just before its 4:00 AM restart, or at once with **Update now** in the controller ([UPDATES.md](UPDATES.md)). Ubuntu and Firefox update themselves every night too ([UPKEEP.md](UPKEEP.md)). `tools/deploy.sh tvwalle-a1b2` still copies the Mac's working copy over, for development.
 - What it was built from: `cat /opt/tvwalle/VERSION`.
+- **Starting after a power cut**: set the PC's firmware to switch itself on when power comes back ("PC models" below has where). Otherwise the TV stays dark after an outage until someone presses the PC's power button. TVWallE's own nightly restart doesn't need it.
+
+## PC models
+
+Any 64-bit Intel or AMD PC that boots from USB works; nothing in TVWallE is made for one model. These are the ones it has been used on, with where their settings are.
+
+**Dell OptiPlex 9020** (tested 2026-11-20, the office TV):
+
+- **F12** at the Dell logo opens the boot menu (pick the USB under UEFI); **F2** opens the firmware settings.
+- Storage mode: **System Configuration → SATA Operation** (newer OptiPlex: **Storage → SATA/NVMe Operation**), set **AHCI** instead of **RAID On**. Changing it stops Windows from starting, which doesn't matter since the install erases Windows.
+- If the stick is refused with a Secure Boot message, turn on **Secure Boot → Enable Microsoft UEFI CA** (Ubuntu's boot loader is signed by it), or turn Secure Boot off.
+- After a power cut: **Power Management → AC Recovery → Power On**.
+- Network: many OptiPlex desktops have **no Wi-Fi card**; then the PC needs a network cable.
+- Screen and sound: DisplayPort only. A DisplayPort-to-HDMI cable carries the sound to the TV ([SOUND.md](SOUND.md)).
+
+**Beelink Mini S12 Pro** (Intel N100, the label underneath says "Model: MINI S"; not installed yet):
+
+- **F7** right after switching on opens the boot menu; **Delete** opens the firmware settings (both printed on the label underneath). Save with **F4**.
+- If the stick is refused with a Secure Boot message: **Security → Secure Boot**, set it to **Disabled**.
+- After a power cut: **Chipset → PCH-IO Configuration → State After G3 → S0 State** (S5 State means it stays off). Some owners report this setting going back to S5 after a long outage, so test it once: unplug the PC for a few seconds and plug it back in; it should start by itself.
+- Disk: the NVMe drive inside. There is also a bay for a 2.5-inch drive; leave it empty, because the installer uses the **largest** disk.
+- Network: wired (Realtek) and Wi-Fi (Intel AX101); Ubuntu has the drivers for both.
+- Screen and sound: either of its two HDMI ports. Its HDMI sound and its headphone jack are most likely one sound card, unlike the Dell's; leave the headphone jack empty, then check with `sudo tvwalle-sound` ([SOUND.md](SOUND.md)).
 
 ## What the USB carries
 
@@ -133,6 +156,6 @@ The installer asks before it erases anything because the settings are on the USB
 
 - **The first start says the setup didn't finish**: log in at the PC as `tvadmin` (the console password) or over SSH, read `journalctl -u tvwalle-firstboot -b`, fix the cause (usually the network), then `sudo systemctl restart tvwalle-firstboot`. It also tries again by itself at every start until it finishes.
 - **The installer finds no disk** on a PC that ran Windows: in the firmware settings, set the storage (SATA) mode from **RAID / Intel RST** to **AHCI**. Linux can't see a disk behind Intel RST.
-- **Dell OptiPlex**: **F12** at the Dell logo opens the boot menu (pick the USB under UEFI), **F2** opens the firmware settings. Storage mode: **Storage → SATA/NVMe Operation** (older models: System Configuration → SATA Operation), set **AHCI/NVMe** instead of **RAID On**; changing it would stop Windows from starting, which doesn't matter here since the install erases Windows. If the stick is refused with a Secure Boot message, turn on **Secure Boot → Enable Microsoft UEFI CA** (Ubuntu's boot loader is signed by it), or turn Secure Boot off. Many OptiPlex desktops have **no Wi-Fi card**; then the PC needs a network cable.
+- **The stick is refused with a Secure Boot message**: turn Secure Boot off in the firmware settings, or on a Dell allow the Microsoft UEFI CA ("PC models").
 - **The PC boots Windows or the old system instead of the USB**: use the boot menu key, or turn off "Fast Boot" in the firmware settings.
 - **The installer's own log** is on the installed PC in `/var/log/installer/`.
