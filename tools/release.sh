@@ -15,7 +15,9 @@
 #   3. Signs release.json with the release key (~/.ssh/tvwalle_release_ed25519):
 #      release.json.sig. It asks for the key's passphrase if it has one.
 #   4. Tags v1.2, pushes main and the tag, and creates the GitHub Release with
-#      the three files (gh).
+#      the three files (gh), on the repo `origin` points at. That repo must be
+#      public (kiosks download without logging in); this is checked in step 1,
+#      before anything is tagged.
 #
 # For testing (nothing is tagged, pushed or published):
 #   tools/release.sh 1.2 --out DIR --key FILE
@@ -38,7 +40,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --key) key="${2:?}"; shift 2 ;;
     --out) out="${2:?}"; shift 2 ;;
-    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
     -*) usage ;;
     *) [ -z "$version" ] || usage; version="$1"; shift ;;
   esac
@@ -56,6 +58,12 @@ trap 'rm -rf "$work"' EXIT
 stage="$work/stage"
 mkdir -p "$stage/tvwalle"
 signers="$work/allowed_signers"
+
+github_repo() {  # github_repo URL: OWNER/NAME of a GitHub remote URL, or nothing
+  python3 -c 'import re, sys
+m = re.fullmatch(r"(?:https://(?:[^@/]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)([\w.-]+/[\w.-]+?)(?:\.git)?/?", sys.argv[1])
+print(m.group(1) if m else "")' "$1"
+}
 
 newer_than() {  # newer_than A B: is version A newer than B?
   python3 -c 'import sys
@@ -76,6 +84,17 @@ if [ -z "$out" ]; then
   fi
   grep -qF "$pub" release/allowed_signers \
     || die "$key.pub isn't the key in release/allowed_signers, so no kiosk would accept this release."
+  # The repo the release goes to is the one `origin` points at, named to gh
+  # explicitly: with a second remote (the private notes repo) gh can't guess.
+  # Checked now, so a problem stops the release before anything is tagged.
+  command -v gh >/dev/null || die "The GitHub CLI (gh) is missing."
+  gh_repo="$(github_repo "$(git remote get-url origin 2>/dev/null || true)")"
+  [ -n "$gh_repo" ] || die "The 'origin' remote isn't a GitHub repo ($(git remote get-url origin 2>/dev/null || echo none))."
+  visibility="$(gh repo view "$gh_repo" --json visibility -q .visibility 2>/dev/null)" \
+    || die "gh can't see $gh_repo (logged in? try: gh auth status)."
+  [ "$visibility" = "PUBLIC" ] \
+    || die "$gh_repo is $(printf %s "$visibility" | tr "[:upper:]" "[:lower:]"): kiosks download releases without logging in, so it must be public."
+  echo "Publishing to $gh_repo."
   cp release/allowed_signers "$signers"
   git archive --format=tar --prefix=tvwalle/ HEAD | tar -x -C "$stage"
   commit="$(git rev-parse HEAD)"
@@ -147,9 +166,10 @@ if [ -n "$out" ]; then
   exit 0
 fi
 
-command -v gh >/dev/null || die "The GitHub CLI (gh) is missing."
 git tag -a "$tag" -m "TVWallE $version"
 git push origin main "$tag"
-gh release create "$tag" "${files[@]}" --verify-tag --latest \
-  --title "TVWallE $version" --generate-notes
+gh release create "$tag" "${files[@]}" --repo "$gh_repo" --verify-tag --latest \
+  --title "TVWallE $version" --generate-notes \
+  || die "The tag $tag is on GitHub but its release wasn't created, so kiosks don't see it. Fix the cause above, then remove the tag and run this again:
+  git tag -d $tag && git push origin :refs/tags/$tag && tools/release.sh $version"
 echo "Published TVWallE $version: kiosks install it at their next nightly restart, or now with Update now."

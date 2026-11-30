@@ -22,6 +22,8 @@ tools/release.sh 1.2
 
 It checks the version is newer than the last release, packs that commit, signs it with the release key (asking for its passphrase), tags `v1.2`, pushes, and creates the GitHub Release. Kiosks install it that night, or right away with **Update now**.
 
+It publishes to the repo the `origin` remote points at, and checks before tagging anything that `gh` can see it and that it is public (kiosks download without logging in). If the GitHub Release still fails after the tag was pushed, the script prints the line that removes the tag and tries again.
+
 Version numbers are numbers and dots (`1.2`, `1.10`, `2.0`); a kiosk installs only a version newer than the one it has, so a release can't be taken back by publishing an older number. To undo a bad release, publish a newer one with the fix.
 
 ## How a kiosk checks a release
