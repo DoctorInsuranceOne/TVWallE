@@ -24,9 +24,9 @@ Check: `sudo unattended-upgrade --dry-run --debug 2>&1 | grep "Allowed origins"`
 
 ## The watchdog
 
-A crashed Firefox is restarted by systemd at once. A **hung** one (stuck, not crashed) isn't, so every minute the watchdog opens a connection to Firefox's Marionette port and waits for its greeting, which comes from Firefox's main thread. **Three missed checks in a row restart the browser.** It opens no session, so it never collides with a controller button. A kiosk started less than 2 minutes ago isn't checked. It runs as the controller's user and restarts through the controller's polkit rule.
+A crashed Firefox is restarted by systemd at once. A **hung** one (stuck, not crashed) isn't, so every minute the watchdog sends a plain web request to Firefox's remote-control port (127.0.0.1:9222) and waits up to 10 seconds for any answer, which comes from Firefox's main thread. **Three missed checks in a row restart the browser.** It opens no session, so it never disturbs the controller's (until 1.3 it waited for Marionette's greeting on port 2828). A kiosk started less than 2 minutes ago isn't checked. It runs as the controller's user and restarts through the controller's polkit rule.
 
-Tested on the VM by freezing Firefox (`kill -STOP`): 1 of 3, 2 of 3, restart; back on the dashboard about 15 s later (the startup script waits 10 s for the frozen Firefox before forcing it closed).
+Tested on the VM by freezing Firefox (`kill -STOP`): 1 of 3, 2 of 3, restart; back on the dashboard about 15 s later (the startup script waits 10 s for the frozen Firefox before forcing it closed). The 1.3 check was tested the same way (two missed checks of 10 s each while frozen, back to 0 after `kill -CONT`).
 
 Log: `journalctl -u tvwalle-watchdog`.
 
@@ -34,7 +34,7 @@ Log: `journalctl -u tvwalle-watchdog`.
 
 - **SSH accepts keys only** (`/etc/ssh/sshd_config.d/10-tvwalle.conf`; also no root login). It's named `10-` because sshd keeps the **first** value it reads and the installer's `50-cloud-init.conf` turns passwords on. The setup only installs it when an admin (group `sudo`) already has a key, and checks it with `sshd -t` first.
 - **Admins use sudo without a password** (`/etc/sudoers.d/90-tvwalle-admins`, `%sudo`), so the key is the credential and `tools/deploy.sh` runs unattended. Checked with `visudo -c` before it takes effect.
-- **Firewall (ufw)**: everything coming in is refused except SSH (22) and the controller (8080) from private addresses (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16). Marionette is on 127.0.0.1 only and needs no rule. `sudo ufw status`.
+- **Firewall (ufw)**: everything coming in is refused except SSH (22) and the controller (8080) from private addresses (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16). Firefox's remote control is on 127.0.0.1 only and needs no rule. `sudo ufw status`.
 
 ## Removed
 

@@ -33,6 +33,7 @@
       <p id="now-title" class="title"></p>
       <p id="now-url" class="url"></p>
       <p id="kept" class="muted"></p>
+      <p class="muted"><a href="/network">Network: every request the browser makes →</a></p>
     </div>
 
     <div class="actions">
@@ -49,6 +50,26 @@
       <p class="muted">The kiosk keeps the page you open, even after a restart.</p>
       <button id="reset" type="button" class="link">Back to the default page</button>
     </form>
+
+    <div class="card" id="sound">
+      <h2>Sound</h2>
+      <p id="snd-now" class="title">Reading the sound…</p>
+      <p id="snd-screens" class="muted"></p>
+      <fieldset id="snd-output" class="choices">
+        <legend>Sound goes to</legend>
+        <label><input type="radio" name="snd-output" value="screen"> The screen (HDMI / DisplayPort)</label>
+        <label><input type="radio" name="snd-output" value="pc"> This PC's audio jack</label>
+      </fieldset>
+      <label for="snd-volume">Volume <span id="snd-volume-label" class="muted"></span></label>
+      <div class="row">
+        <input id="snd-volume" type="range" min="0" max="100" step="1">
+        <button id="snd-mute" type="button" class="secondary">Mute</button>
+      </div>
+      <div class="actions tight single">
+        <button id="snd-tone" type="button" class="secondary">Play a test tone</button>
+      </div>
+      <p class="muted">Kept after restarts. The TV's own remote still sets how loud on top of this.</p>
+    </div>
 
     <div class="card">
       <h2>Software</h2>

@@ -1,0 +1,19 @@
+# TVWallE: one sound action for the web controller (status, volume-75,
+# mute-on, output-pc, tone, ...), run as the kiosk user, whose session holds
+# the sound. The controller starts tvwalle-sound@<action>.service; a polkit
+# rule lets it start these and nothing else. The answer is left in
+# /run/tvwalle-sound/status.json. Installed by TVWallE provision/install.sh.
+
+[Unit]
+Description=TVWallE sound: %i (from the web controller)
+
+[Service]
+Type=oneshot
+User=kiosk
+Group=kiosk
+ExecStart=/usr/bin/python3 /usr/local/lib/tvwalle/kiosk-sound %i
+RuntimeDirectory=tvwalle-sound
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+TimeoutStartSec=30
+NoNewPrivileges=yes

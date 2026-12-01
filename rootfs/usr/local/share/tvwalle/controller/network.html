@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TVWallE network</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="wide">
+<main>
+  <header>
+    <h1>Network</h1>
+    <p class="muted"><a href="/">← Back to the controller</a> · <span id="host"></span></p>
+  </header>
+
+  <p id="signin" class="card note" hidden>Sign in on the <a href="/">controller page</a> first.</p>
+
+  <section id="net" hidden>
+    <div class="card">
+      <p id="net-state" class="title">Connecting…</p>
+      <p id="net-counts" class="muted"></p>
+      <div class="toolbar">
+        <input id="net-filter" type="search" placeholder="Filter: address, method or status" spellcheck="false" autocomplete="off">
+        <label class="check"><input id="net-problems" type="checkbox"> Problems only</label>
+        <button id="net-pause" type="button" class="secondary">Pause</button>
+        <button id="net-clear" type="button" class="secondary">Clear</button>
+      </div>
+      <p class="muted">Every request the kiosk's browser makes, newest first, for the last 1,000 requests since
+        the controller started. Waiting more than 5 seconds, failed and error answers are problems. Click a row
+        for its timing. Values of token-like parameters in addresses show as …; no request or answer contents
+        are kept.</p>
+    </div>
+
+    <div class="table-wrap">
+      <table id="net-table">
+        <thead>
+          <tr><th>Time</th><th>Status</th><th>Method</th><th>Domain</th><th>Path</th><th>Type</th>
+            <th class="num">Size</th><th class="num">Time taken</th></tr>
+        </thead>
+        <tbody id="net-rows"></tbody>
+      </table>
+    </div>
+    <p id="net-more" class="muted"></p>
+  </section>
+
+  <p id="message" role="status" aria-live="polite"></p>
+</main>
+<script src="network.js"></script>
+</body>
+</html>

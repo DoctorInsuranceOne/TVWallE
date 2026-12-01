@@ -1,6 +1,6 @@
 # TVWallE
 
-A small Ubuntu-based kiosk that shows a web page full screen on an office TV, in Firefox ESR, and keeps it there unattended: a boot splash with the company logo, a web page on the office network to refresh it or change the page, nightly updates and restarts, a watchdog, and updates to itself from signed GitHub releases.
+A small Ubuntu-based kiosk that shows a web page full screen on an office TV, in Firefox ESR, and keeps it there unattended: a boot splash with the company logo, a web page on the office network to refresh it or change the page, choose where the sound goes and how loud, and watch the browser's network traffic, nightly updates and restarts, a watchdog, and updates to itself from signed GitHub releases.
 
 Built for Doctor Insurance One's office TVs, so the default page is its CRM's TV dashboard (`KIOSK_URL` in `/etc/tvwalle/kiosk.conf` changes it, and so does the controller). Built on Ubuntu Server 26.04 LTS; everything a kiosk needs is set up by the scripts here, and nothing on a kiosk is configured by hand.
 

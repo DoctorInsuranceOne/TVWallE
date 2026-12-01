@@ -1,5 +1,6 @@
-// TVWallE: the web controller (user tvwalle-ctl) may restart the kiosk and
-// start an update, and nothing else. Installed by TVWallE provision/install.sh.
+// TVWallE: the web controller (user tvwalle-ctl) may restart the kiosk, start
+// an update, and start its sound actions (tvwalle-sound@<action>.service, run as
+// the kiosk user), and nothing else. Installed by TVWallE provision/install.sh.
 polkit.addRule(function (action, subject) {
   if (action.id !== "org.freedesktop.systemd1.manage-units" || subject.user !== "tvwalle-ctl") {
     return polkit.Result.NOT_HANDLED;
@@ -10,6 +11,9 @@ polkit.addRule(function (action, subject) {
     return polkit.Result.YES;
   }
   if (unit === "tvwalle-update.service" && verb === "start") {
+    return polkit.Result.YES;
+  }
+  if (verb === "start" && /^tvwalle-sound@(status|tone|mute-on|mute-off|output-screen|output-pc|volume-(100|[1-9]?[0-9]))\.service$/.test(unit)) {
     return polkit.Result.YES;
   }
   return polkit.Result.NOT_HANDLED;

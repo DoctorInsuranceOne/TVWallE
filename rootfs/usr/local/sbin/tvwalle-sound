@@ -17,6 +17,14 @@ uid="$(id -u kiosk 2>/dev/null)" || { echo "There is no kiosk user on this machi
 [ -d "/run/user/$uid" ] || { echo "The kiosk isn't running (no session for the kiosk user)." >&2; exit 1; }
 K=(sudo -u kiosk XDG_RUNTIME_DIR="/run/user/$uid")
 
+home="$(getent passwd kiosk | cut -d: -f6)"
+if [ -e "$home/.config/wireplumber/wireplumber.conf.d/60-tvwalle-output.conf" ]; then
+  echo "== Chosen on the controller: this PC's audio jack (the screen's sound is off)"
+else
+  echo "== Chosen on the controller: the screen (HDMI / DisplayPort)"
+fi
+echo
+
 echo "== Sound cards"
 cat /proc/asound/cards
 

@@ -68,7 +68,96 @@ async function loadStatus() {
   }
 
   showSoftware(s.software);
+  if (!soundLoaded) {
+    soundLoaded = true;
+    loadSound();
+  }
 }
+
+// --- Sound ------------------------------------------------------------------
+
+let soundLoaded = false;
+let soundBusy = false;
+let sound = null;
+
+async function loadSound() {
+  try {
+    showSound((await api("/api/sound")).sound);
+  } catch (e) {
+    $("snd-now").textContent = "Couldn't read the sound";
+    $("snd-screens").textContent = e.message;
+  }
+}
+
+function showSound(s) {
+  if (!s) return;
+  sound = s;
+  document.querySelectorAll('input[name="snd-output"]').forEach((r) => { r.checked = r.value === s.output; });
+  const screens = s.screens || [];
+  if (s.playing_on) {
+    $("snd-now").textContent = "Playing through: " + s.playing_on;
+  } else if (s.output === "screen") {
+    $("snd-now").textContent = screens.length
+      ? "Nothing is playing through the screen"
+      : "No screen with sound is connected and on";
+  } else {
+    $("snd-now").textContent = "Nothing can play through this PC's audio jack";
+  }
+  if (s.output === "pc") {
+    $("snd-screens").textContent = "The screen's sound is off while this PC's audio jack is chosen.";
+  } else {
+    $("snd-screens").textContent = screens.length
+      ? "Screen with sound: " + screens.join(", ") + "."
+      : "Nothing plays until a screen with sound is connected and on (or choose this PC's audio jack).";
+  }
+  const has = s.volume !== null && s.volume !== undefined;
+  const slider = $("snd-volume");
+  if (has && document.activeElement !== slider) slider.value = s.volume;
+  $("snd-volume-label").textContent = has ? s.volume + "%" + (s.muted ? " (muted)" : "") : "";
+  $("snd-mute").textContent = s.muted ? "Unmute" : "Mute";
+  if (!soundBusy) setSoundDisabled(false);
+}
+
+function setSoundDisabled(on) {
+  const playing = sound && sound.playing_on;
+  document.querySelectorAll('input[name="snd-output"]').forEach((r) => { r.disabled = on; });
+  $("snd-volume").disabled = on || !playing;
+  $("snd-mute").disabled = on || !playing;
+  $("snd-tone").disabled = on || !playing;
+}
+
+async function soundAct(path, body, working) {
+  if (soundBusy) return;
+  soundBusy = true;
+  setSoundDisabled(true);
+  say(working || "Working…");
+  try {
+    const r = await api(path, body);
+    say(r.message, "ok");
+    showSound(r.sound);
+  } catch (e) {
+    say(e.message, "error");
+    loadSound();
+  } finally {
+    soundBusy = false;
+    setSoundDisabled(false);
+  }
+}
+
+document.querySelectorAll('input[name="snd-output"]').forEach((r) => {
+  r.addEventListener("change", () => {
+    if (!r.checked) return;
+    soundAct("/api/sound/output", { output: r.value }, "Switching the sound…");
+  });
+});
+$("snd-volume").addEventListener("input", () => { $("snd-volume-label").textContent = $("snd-volume").value + "%"; });
+$("snd-volume").addEventListener("change", () =>
+  soundAct("/api/sound/volume", { volume: parseInt($("snd-volume").value, 10) }));
+$("snd-mute").addEventListener("click", () =>
+  soundAct("/api/sound/mute", { muted: !(sound && sound.muted) }));
+$("snd-tone").addEventListener("click", () =>
+  soundAct("/api/sound/tone", {}, "Playing a 2-second tone…"));
+document.addEventListener("visibilitychange", () => { if (!document.hidden && soundLoaded) loadSound(); });
 
 // "Nov 20, 4:02 AM" in this browser's time zone.
 function when(iso) {
@@ -136,6 +225,7 @@ async function act(path, body, confirmText) {
   } finally {
     busy = false;
     buttons().forEach((b) => { b.disabled = false; });
+    if (sound) setSoundDisabled(soundBusy);
     setTimeout(loadStatus, 1500);
   }
 }

@@ -83,3 +83,36 @@ button.link { background: none; color: var(--muted); padding: 0; margin-top: 12p
 #message { min-height: 1.5em; margin: 8px 0 0; }
 #message.ok { color: var(--ok); }
 #message.error { color: var(--error); }
+
+a { color: var(--accent); }
+
+.choices { border: 0; padding: 0; margin: 12px 0 16px; }
+.choices legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+.choices label { font-weight: 400; display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
+.choices input { margin: 0; accent-color: var(--accent); }
+
+input[type="range"] { padding: 0; border: 0; background: none; accent-color: var(--accent); }
+.actions.single { grid-template-columns: 1fr; }
+
+/* The Network page */
+body.wide main { max-width: 1400px; }
+.title.bad { color: var(--error); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.toolbar input[type="search"] { flex: 1; min-width: 220px; }
+.toolbar .check { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; }
+.toolbar .check input { accent-color: var(--accent); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; background: var(--card); position: sticky; top: 0; }
+td.path { max-width: 520px; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, Menlo, monospace; }
+.num { text-align: right; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--card); }
+tr.waiting td.status { color: var(--accent); }
+tr.bad td { color: var(--error); }
+tr.detail { cursor: default; background: var(--card); }
+tr.detail td { white-space: normal; }
+tr.detail dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 4px 0; }
+tr.detail dt { color: var(--muted); }
+tr.detail dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, Menlo, monospace; }

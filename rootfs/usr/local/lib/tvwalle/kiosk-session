@@ -51,10 +51,12 @@ rm -f "$profile/lock" "$profile/.parentlock"
 # top of the screen. systemd restarts the browser instead.
 export MOZ_CRASHREPORTER_DISABLE=1
 
-# --marionette (below) is how the web controller reaches Firefox, on
-# 127.0.0.1:2828 only. Without this preference Firefox would also switch on
-# the settings meant for automated test runs (safe browsing off and the
-# like); the kiosk stays an ordinary browser.
+# --remote-debugging-port (below) is how the web controller reaches Firefox:
+# WebDriver BiDi on 127.0.0.1:9222 only (it refuses other hosts, and web pages,
+# which send an Origin). The controller keeps one session open, for its
+# buttons and the Network page. Without this preference Firefox would also
+# switch on the settings meant for automated test runs (safe browsing off and
+# the like); the kiosk stays an ordinary browser.
 printf '%s\n' \
   '// Written by TVWallE kiosk-session at every start.' \
   'user_pref("remote.prefs.recommended", false);' \
@@ -72,7 +74,7 @@ if [ -r "$START" ]; then
   open="file://$START#$url"
 fi
 
-"$firefox" --kiosk --marionette --profile "$profile" "$open" || true
+"$firefox" --kiosk --remote-debugging-port 9222 --profile "$profile" "$open" || true
 
 # Firefox has exited (closed, crashed, or ended by a stop): end sway too, so
 # systemd starts both again. After a stop sway is already gone, and there is

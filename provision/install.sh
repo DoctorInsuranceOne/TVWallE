@@ -178,7 +178,7 @@ install_files() {
   install -D -m 0755 "$ROOTFS/usr/local/lib/tvwalle/controller.py" /usr/local/lib/tvwalle/controller.py
   install -D -m 0755 "$ROOTFS/usr/local/sbin/tvwalle-passwd" /usr/local/sbin/tvwalle-passwd
   local f
-  for f in index.html app.js style.css; do
+  for f in index.html app.js style.css network.html network.js; do
     install -D -m 0644 "$ROOTFS/usr/local/share/tvwalle/controller/$f" "/usr/local/share/tvwalle/controller/$f"
   done
 
@@ -258,13 +258,31 @@ install_sound() {
   # (HDMI/DisplayPort) is the default, starts at full volume, and the PC's own
   # outputs are off (docs/SOUND.md).
   install -D -m 0755 "$ROOTFS/usr/local/sbin/tvwalle-sound" /usr/local/sbin/tvwalle-sound
-  local conf=/etc/wireplumber/wireplumber.conf.d/50-tvwalle.conf home
-  if install_if_changed 0644 "$ROOTFS$conf" "$conf"; then
-    # Volumes and card settings WirePlumber remembered under the old rules
-    # would win over the new ones; nobody sets either on a kiosk, so they go.
-    home="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
-    [ -n "$home" ] && rm -f "$home/.local/state/wireplumber/default-routes" \
-      "$home/.local/state/wireplumber/default-profile"
+  # The web controller's Sound section: kiosk-sound runs as the kiosk user
+  # through tvwalle-sound@<action>.service; pc-output.conf is the "PC's audio
+  # jack" choice, copied into the kiosk user's WirePlumber settings.
+  install -D -m 0755 "$ROOTFS/usr/local/lib/tvwalle/kiosk-sound" /usr/local/lib/tvwalle/kiosk-sound
+  install -D -m 0644 "$ROOTFS/etc/systemd/system/tvwalle-sound@.service" /etc/systemd/system/tvwalle-sound@.service
+  local template=/usr/local/share/tvwalle/sound/pc-output.conf home choice
+  install -D -m 0644 "$ROOTFS$template" "$template"
+  # The script picks the screen's sound setting on a card that also has the
+  # PC's own jacks (one card, one setting at a time), loaded by the rules file.
+  local conf=/etc/wireplumber/wireplumber.conf.d/50-tvwalle.conf changed=0
+  local script=/usr/local/share/wireplumber/scripts/tvwalle/hdmi-profile.lua
+  install_if_changed 0644 "$ROOTFS$conf" "$conf" && changed=1
+  install_if_changed 0644 "$ROOTFS$script" "$script" && changed=1
+  home="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
+  # A kiosk set to the PC's audio jack keeps that choice with the new rules.
+  choice="$home/.config/wireplumber/wireplumber.conf.d/60-tvwalle-output.conf"
+  if [ -n "$home" ] && [ -e "$choice" ] && ! cmp -s "$template" "$choice"; then
+    install -o "$KIOSK_USER" -g "$KIOSK_USER" -m 0644 "$template" "$choice"
+    changed=1
+  fi
+  if [ "$changed" -eq 1 ]; then
+    # A card setting WirePlumber remembered under the old rules would win over
+    # the new ones; nobody picks one by hand on a kiosk, so it goes. (Volumes
+    # stay: the controller sets them now.)
+    [ -n "$home" ] && rm -f "$home/.local/state/wireplumber/default-profile"
     # A running session picks the rules up now, not at the next restart.
     if systemctl --user -M "$KIOSK_USER@" is-active --quiet wireplumber.service 2>/dev/null; then
       systemctl --user -M "$KIOSK_USER@" restart wireplumber.service || true

@@ -107,14 +107,14 @@ Any 64-bit Intel or AMD PC that boots from USB works; nothing in TVWallE is made
 - Network: many OptiPlex desktops have **no Wi-Fi card**; then the PC needs a network cable.
 - Screen and sound: DisplayPort only. A DisplayPort-to-HDMI cable carries the sound to the TV ([SOUND.md](SOUND.md)).
 
-**Beelink Mini S12 Pro** (Intel N100, the label underneath says "Model: MINI S"; not installed yet):
+**Beelink Mini S12 Pro** (Intel N100, the label underneath says "Model: MINI S"; installed 2026-11-30, `tvwalle-7182`):
 
 - **F7** right after switching on opens the boot menu; **Delete** opens the firmware settings (both printed on the label underneath). Save with **F4**.
 - If the stick is refused with a Secure Boot message: **Security → Secure Boot**, set it to **Disabled**.
 - After a power cut: **Chipset → PCH-IO Configuration → State After G3 → S0 State** (S5 State means it stays off). Some owners report this setting going back to S5 after a long outage, so test it once: unplug the PC for a few seconds and plug it back in; it should start by itself.
 - Disk: the NVMe drive inside. There is also a bay for a 2.5-inch drive; leave it empty, because the installer uses the **largest** disk.
 - Network: wired (Realtek) and Wi-Fi (Intel AX101); Ubuntu has the drivers for both.
-- Screen and sound: either of its two HDMI ports. Its HDMI sound and its headphone jack are most likely one sound card, unlike the Dell's; leave the headphone jack empty, then check with `sudo tvwalle-sound` ([SOUND.md](SOUND.md)).
+- Screen and sound: either of its two HDMI ports. Its HDMI sound and its own jacks are one sound card, unlike the Dell's; TVWallE 1.3 and later pick the HDMI setting for it ([SOUND.md](SOUND.md), "One sound card or two"). Check with `sudo tvwalle-sound`.
 
 ## What the USB carries
 

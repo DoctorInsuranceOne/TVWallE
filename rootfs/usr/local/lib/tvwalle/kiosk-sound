@@ -1,0 +1,205 @@
+#!/usr/bin/python3
+"""TVWallE: where the kiosk's sound goes and how loud (for the web controller).
+
+Run as the kiosk user by tvwalle-sound@<action>.service, which the web
+controller starts (a polkit rule allows exactly those). Sound runs in the kiosk
+user's session (PipeWire + WirePlumber), which the controller can't reach.
+
+  kiosk-sound status           write the sound status
+  kiosk-sound volume-<0..100>  set the volume of the output in use
+  kiosk-sound mute-on|mute-off
+  kiosk-sound output-screen    sound out of the screen (HDMI/DisplayPort): the default
+  kiosk-sound output-pc        sound out of this PC's own audio jack
+  kiosk-sound tone             play a 2-second tone on the output in use
+
+Every action ends by writing the status (as JSON) to /run/tvwalle-sound/status.json,
+with "error" set when it failed. The output choice is a WirePlumber settings
+file in the kiosk user's own settings (60-tvwalle-output.conf, a copy of
+/usr/local/share/tvwalle/sound/pc-output.conf); no file means the screen.
+Volume and mute are kept by WirePlumber itself, per output, across restarts.
+Installed by TVWallE provision/install.sh. docs/SOUND.md.
+"""
+
+import glob
+import json
+import math
+import os
+import pwd
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import wave
+
+STATUS = "/run/tvwalle-sound/status.json"
+TEMPLATE = "/usr/local/share/tvwalle/sound/pc-output.conf"
+SINK = "@DEFAULT_AUDIO_SINK@"
+HOME = pwd.getpwuid(os.getuid()).pw_dir
+MODE_FILE = os.path.join(HOME, ".config/wireplumber/wireplumber.conf.d/60-tvwalle-output.conf")
+RUNTIME = f"/run/user/{os.getuid()}"
+ENV = dict(os.environ, XDG_RUNTIME_DIR=RUNTIME, DBUS_SESSION_BUS_ADDRESS=f"unix:path={RUNTIME}/bus",
+           HOME=HOME, LC_ALL="C")
+
+
+class SoundError(Exception):
+    pass
+
+
+def run(*cmd, timeout=10):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=ENV)
+    except subprocess.TimeoutExpired:
+        raise SoundError(f"{cmd[0]} didn't answer in time.")
+
+
+def inspect_default():
+    """The output in use: node.name and node.description, or None for "Dummy Output"."""
+    out = run("wpctl", "inspect", SINK)
+    if out.returncode != 0:
+        return None
+    props = {}
+    for line in out.stdout.splitlines():
+        m = re.match(r'^\s*\*?\s*([\w.-]+) = "(.*)"\s*$', line)
+        if m:
+            props[m.group(1)] = m.group(2)
+    name = props.get("node.name")
+    if not name or name == "auto_null":
+        return None
+    return {"name": name, "description": props.get("node.description") or name}
+
+
+def get_volume():
+    out = run("wpctl", "get-volume", SINK)
+    m = re.search(r"Volume:\s*([0-9.]+)", out.stdout or "")
+    if not m:
+        return None, None
+    return round(float(m.group(1)) * 100), "[MUTED]" in out.stdout
+
+
+def screens():
+    """Names of the screens on display outputs that take sound."""
+    names = []
+    for path in sorted(glob.glob("/proc/asound/card*/eld#*")):
+        try:
+            text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        if re.search(r"^monitor_present\s+1", text, re.M):
+            m = re.search(r"^monitor_name\s+(.*)$", text, re.M)
+            names.append(m.group(1).strip() if m and m.group(1).strip() else "a screen")
+    return names
+
+
+def status():
+    if not os.path.isdir(RUNTIME):
+        raise SoundError("The kiosk isn't running, so its sound can't be read or changed.")
+    sink = inspect_default()
+    volume, muted = get_volume() if sink else (None, None)
+    return {
+        "output": "pc" if os.path.exists(MODE_FILE) else "screen",
+        "playing_on": sink["description"] if sink else None,
+        "node": sink["name"] if sink else None,
+        "volume": volume,
+        "muted": muted,
+        "screens": screens(),
+    }
+
+
+def need_output():
+    if not inspect_default():
+        raise SoundError("Nothing can play sound right now (on the screen setting: no screen with sound "
+                         "is connected and on).")
+
+
+def restart_wireplumber():
+    out = run("systemctl", "--user", "restart", "wireplumber.service", timeout=20)
+    if out.returncode != 0:
+        raise SoundError("Couldn't restart the kiosk's sound service: " + (out.stderr or out.stdout).strip())
+    # The outputs come back within a second or two.
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        time.sleep(0.5)
+        if inspect_default():
+            return
+
+
+def set_output(which):
+    if which == "pc":
+        os.makedirs(os.path.dirname(MODE_FILE), exist_ok=True)
+        tmp = MODE_FILE + ".new"
+        shutil.copyfile(TEMPLATE, tmp)
+        os.replace(tmp, MODE_FILE)
+    else:
+        try:
+            os.remove(MODE_FILE)
+        except FileNotFoundError:
+            pass
+    restart_wireplumber()
+
+
+def tone():
+    need_output()
+    fd, path = tempfile.mkstemp(suffix=".wav", dir=RUNTIME)
+    os.close(fd)
+    try:
+        with wave.open(path, "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(48000)
+            w.writeframes(b"".join(struct.pack("<hh", v, v) for v in
+                                   (int(9000 * math.sin(2 * math.pi * 440 * i / 48000)) for i in range(96000))))
+        out = run("pw-play", path, timeout=15)
+        if out.returncode != 0:
+            raise SoundError("Couldn't play the tone: " + (out.stderr or out.stdout).strip())
+    finally:
+        os.remove(path)
+
+
+def act(action):
+    if action == "status":
+        return
+    if action == "tone":
+        tone()
+    elif action in ("mute-on", "mute-off"):
+        need_output()
+        run("wpctl", "set-mute", SINK, "1" if action == "mute-on" else "0")
+    elif action in ("output-screen", "output-pc"):
+        set_output(action.split("-", 1)[1])
+    elif re.fullmatch(r"volume-(100|[1-9]?[0-9])", action):
+        need_output()
+        run("wpctl", "set-volume", SINK, f"{int(action.split('-', 1)[1]) / 100:.2f}")
+    else:
+        raise SoundError(f"Unknown action: {action}")
+
+
+def write_status(data):
+    os.makedirs(os.path.dirname(STATUS), exist_ok=True)
+    tmp = STATUS + ".new"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, STATUS)
+
+
+def main():
+    action = sys.argv[1] if len(sys.argv) == 2 else ""
+    data, failed = {}, False
+    try:
+        act(action)
+    except SoundError as err:
+        data["error"], failed = str(err), True
+    try:
+        data.update(status())
+    except SoundError as err:
+        data.setdefault("error", str(err))
+        failed = True
+    data["at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    write_status(data)
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
